@@ -57,6 +57,9 @@ Numbers/FixedDyadicFloat.v
 Numbers/Bounds.v
 Numbers/Ball.v
 
+Algebra/Algebras.v
+Algebra/Symbolic.v
+
 Functions/PolynomialModels.v
 Functions/PolynomialModelSweep.v
 Functions/PolynomialModelAdd.v
