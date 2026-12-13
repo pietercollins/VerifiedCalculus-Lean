@@ -46,10 +46,6 @@ Import MultiIndex.
 
 Section PolynomialModelMultivariateAntiderivatve_section.
 
-Abbreviation replace := MI.replace.
-Abbreviation remove := MI.remove.
-Abbreviation inject := MI.inject.
-
 Context `{F : Type} `{FltF : Float F}.
 
 Context `{n : nat}.
@@ -126,16 +122,16 @@ Proof.
     apply eq_sym. 
     apply (multinomial_0 _ _ j).
     -- unfold MI.add. replace ((MI.succ a j) j) with (N.succ (a j))%N. lia.
-       unfold MI.succ. destruct (Nat.eq_dec j j) as [_|H]. rewrite -> MI.replace_at_eq; reflexivity. exfalso; apply H; trivial.
+       unfold MI.succ. destruct (Nat.eq_dec j j) as [_|H]. rewrite -> replace_at_eq; reflexivity. exfalso; apply H; trivial.
     -- exact Hx.
 Qed.
 
 
 Definition partial_derivable_pt_lim {n : nat} (If : Vec n R -> R) (j : Ordinal n) (x : Vec n R) (l : R) := 
-  derivable_pt_lim (fun t => If (MI.replace x j t)) (x j) l.
+  derivable_pt_lim (fun t => If (replace x j t)) (x j) l.
 
 Definition is_antiderivative_at (If f : Rn -> R) (j : Ordinal n) (x : Wrd n R) :=
-  derivable_pt_lim (fun t => If (MI.replace x j t)) (x j) (f x) .
+  derivable_pt_lim (fun t => If (replace x j t)) (x j) (f x) .
 
 Definition is_antiderivative (If f : Rn -> R) (j : Ordinal n) :=
   forall (x : Wrd n R), derivable_pt_lim (fun t => If (replace x j t)) (x j) (f x) .
@@ -164,12 +160,12 @@ Proof.
            apply multinomial_missing_extensional. 
            -- intros [k [pk pjk]]. simpl in pjk. remember (Nat.eq_dec j k) as b. destruct b. 
               contradiction (pjk (eq_sym e)).
-              simpl. rewrite -> MI.replace_at_neq. reflexivity. now apply ord_neq.
+              simpl. rewrite -> replace_at_neq. reflexivity. now apply ord_neq.
            -- intros [k [pk pjk]]. simpl in pjk. remember (Nat.eq_dec j k) as b. destruct b. 
               contradiction (pjk (eq_sym e)).
               unfold replace. simpl. rewrite <- Heqb. reflexivity.
-         - f_equal. now rewrite -> MI.replace_at_eq. unfold MI.succ; destruct (Nat.eq_dec j j). 
-           now rewrite -> MI.replace_at_eq. rewrite -> MI.replace_at_eq; reflexivity.
+         - f_equal. now rewrite -> replace_at_eq. unfold MI.succ; destruct (Nat.eq_dec j j). 
+           now rewrite -> replace_at_eq. rewrite -> replace_at_eq; reflexivity.
        }
        rewrite <- Rmult_div_assoc.
        apply derivable_pt_lim_scal.
@@ -365,8 +361,8 @@ Proof. intros k1 k2. destruct (Nat.eq_dec k1 k2). left. now apply ord_eq. right.
 
 Lemma replace_with_eq {T m} : forall (w : Wrd m T) j, replace w j (w j) = w.
 Proof. intros w j. apply wrd_eq; intro k. destruct (ord_eq_dec j k). 
-  rewrite -> MI.replace_at_eq by assumption; now rewrite -> e. 
-  rewrite -> MI.replace_at_neq by assumption; reflexivity.
+  rewrite -> replace_at_eq by assumption; now rewrite -> e. 
+  rewrite -> replace_at_neq by assumption; reflexivity.
 Qed.
   
 Lemma MVTn_bounds : forall (f df : Rn -> R) (j : Ordinal n) (e : R) (B : Wrd n R),
@@ -382,7 +378,7 @@ Proof.
   assert (forall w, (forall k, Rabs (w k) <= B k) -> forall t, -Bj <= t <= Bj -> 
       Rabs (g w t) <= (Rabs t) * e) as H. {
     intros w Hw. apply (MVT_bounds (g w) (dg w)).
-    - unfold g. apply Hy0. rewrite -> MI.replace_at_eq; reflexivity.
+    - unfold g. apply Hy0. rewrite -> replace_at_eq; reflexivity.
     - intros t Ht. unfold partial_derivable_pt_lim in Hdf.
       unfold g. 
       specialize (Hdf (replace w j t)).
@@ -390,16 +386,16 @@ Proof.
         (replace  w j t j) (df (replace w j t))).
       -- intro s. f_equal. apply wrd_eq; intro k.
          destruct (ord_eq_dec j k).
-         now rewrite -> MI.replace_at_eq, -> MI.replace_at_eq .
-         repeat rewrite -> MI.replace_at_neq by (exact n0). reflexivity. 
-      -- now rewrite -> MI.replace_at_eq.
+         now rewrite -> replace_at_eq, -> replace_at_eq .
+         repeat rewrite -> replace_at_neq by (exact n0). reflexivity. 
+      -- now rewrite -> replace_at_eq.
       -- now unfold dg.
       -- apply Hdf. intro k. destruct (ord_eq_dec j k).
-         rewrite -> MI.replace_at_eq. rewrite <- e0. now apply Rabs_le. exact e0.
-         rewrite -> MI.replace_at_neq by assumption. exact (Hw k).
+         rewrite -> replace_at_eq. rewrite <- e0. now apply Rabs_le. exact e0.
+         rewrite -> replace_at_neq by assumption. exact (Hw k).
     - intros t Ht. apply Hb. intro k. destruct (ord_eq_dec j k).
-      rewrite -> MI.replace_at_eq. rewrite <- e0. now apply Rabs_le. exact e0.
-      rewrite -> MI.replace_at_neq by assumption. exact (Hw k).
+      rewrite -> replace_at_eq. rewrite <- e0. now apply Rabs_le. exact e0.
+      rewrite -> replace_at_neq by assumption. exact (Hw k).
   }
   clear Hb. intros x Hb. 
   unfold g in H. 

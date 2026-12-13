@@ -159,58 +159,9 @@ Module MultiIndex.
 
 Definition MultiIndex (n : nat) := Wrd n N.
 
-Definition Missing (n : nat) (j : Ordinal n) (T : Type) :=
-  { k : nat | k < n /\ k <> j } -> T.
-
 Module MI.
 
 Open Scope nat_scope.
-
-Definition inject {T : Type} {n : nat} {j : Ordinal n} (w : Missing n j T) (v : T) : Wrd n T := 
-  fun (k : Ordinal n) => match Nat.eq_dec j k with 
-  | left _ => v
-  | right Hjnek => w (exist _ _ (conj k.(val_lt _) (not_eq_sym Hjnek)))
-  end.
-Definition remove {T : Type} {n : nat} (w : Wrd n T) (j : Ordinal n) : Missing n j T :=
-  fun k => w (ord (proj1_sig k) (proj1 (proj2_sig k))).
-
-Lemma inject_remove {T n} : forall (w : Wrd n T) (j : Ordinal n), inject (remove w j) (w j) = w.
-Proof.
-  intros w j. apply wrd_eq. intro k.
-  remember (Nat.eq_dec j k) as b.
-  destruct b.
-  - unfold inject. rewrite <- Heqb. apply wrd_at. exact  e.
-  - unfold inject. rewrite <- Heqb. unfold remove. simpl. 
-    apply wrd_at. reflexivity.
-Qed.
-
-Definition replace {T : Type} {n : nat} (w : Wrd n T) (j : Ordinal n) (v : T) : Wrd n T :=
-  fun (k : Ordinal n) => match Nat.eq_dec j k with | left _ => v | right _ => w k end.
-Lemma replace_at_eq {T n} : forall (w : Wrd n T) j v k, j = k -> (replace w j v) k = v. 
-Proof. intros w j v k H. rewrite <- H. unfold replace. destruct (Nat.eq_dec j j) as [_|Hne]. reflexivity. contradiction. Qed.
-Lemma replace_at_neq {T n} : forall (w : Wrd n T) j v k, j <> k -> (replace w j v) k = w k. 
-Proof. intros w [j pj] v [k pk] H. unfold replace; simpl. destruct (Nat.eq_dec j k).
-  exfalso; apply H; now apply ord_eq. reflexivity. Qed.
-Lemma shift_replace_0 {T : Type} {n : nat} : forall (w : Wrd (S n) T) (p0 : O < S n) (v : T),
-  shift (replace w (ord 0 p0) v) = shift w.
-Proof. intros w p0 v. apply wrd_eq. intros [k pk]. unfold shift. now rewrite -> replace_at_neq. Qed.
-Lemma shift_replace_succ {T : Type} {n : nat} : forall (w : Wrd (S n) T) (j : Ordinal n) (v : T),
-  shift (replace w (ord_succ j) v) = replace (shift w) j v.
-Proof. intros w [j pj] v. apply wrd_eq. intros [k pk]. unfold shift. destruct (Nat.eq_dec j k) as [H|H]. 
-  repeat rewrite -> replace_at_eq. reflexivity. now apply ord_eq. unfold ord_succ; simpl. apply ord_eq; simpl. now rewrite -> H.
-  repeat rewrite -> replace_at_neq. reflexivity. now apply ord_neq. 
-  unfold ord_succ; simpl. intro Ho; apply H. apply eq_add_S. now apply (ord_eq_rev _ _ Ho). Qed.
-
-Lemma replace_eq_inject_remove {T n} : forall (w : Wrd n T) (j : Ordinal n) (v : T), replace w j v = inject (remove w j) v.
-Proof.
-  intros w j v. apply wrd_eq. intro k.
-  remember (Nat.eq_dec j k) as b.
-  destruct b.
-  - unfold inject, replace. now rewrite <- Heqb. 
-  - unfold inject, remove, replace. rewrite <- Heqb. simpl. now apply wrd_at.
-Qed.
-
-Close Scope nat_scope.
 
 
 
@@ -615,7 +566,7 @@ Qed.
 
 Definition multinomial_missing {n : nat} {j : Ordinal n}
   (a : Missing n j N) (x : Missing n j R) : R :=
-    multinomial (MI.inject a 0%N) (MI.inject x 1%R).
+    multinomial (inject a 0%N) (inject x 1%R).
 
 Lemma multinomial_missing_extensional {n : nat} {j : Ordinal n} : 
   forall (a1 a2 : Missing n j N) (x1 x2 : Missing n j R),
@@ -624,13 +575,13 @@ Proof.
   intros a1 a2 x1 x2 Ha Hx.
   unfold multinomial_missing.
   apply multinomial_extensional.
-  - intro k. unfold MI.inject. remember (Nat.eq_dec j k) as b. destruct b. reflexivity. now apply Ha.
-  - intro k. unfold MI.inject. remember (Nat.eq_dec j k) as b. destruct b. reflexivity. now apply Hx.
+  - intro k. unfold inject. remember (Nat.eq_dec j k) as b. destruct b. reflexivity. now apply Ha.
+  - intro k. unfold inject. remember (Nat.eq_dec j k) as b. destruct b. reflexivity. now apply Hx.
 Qed.
 
 Lemma multinomial_missing_remove {n : nat} (j : Ordinal n) : 
   forall (a : Wrd n N) (x : Wrd n R),
-    multinomial_missing (MI.remove a j) (MI.remove x j) * RpowN (x j) (a j) = multinomial a x.
+    multinomial_missing (remove a j) (remove x j) * RpowN (x j) (a j) = multinomial a x.
 Proof.
   unfold multinomial_missing.
   induction n.
@@ -640,18 +591,21 @@ Proof.
     -- set (i0 := ord 0 (Nat.lt_0_succ n)).
        assert (j = i0) as H. { now apply ord_eq. }
        rewrite -> H.
-       repeat (rewrite <- MI.replace_eq_inject_remove).
-       repeat rewrite -> MI.replace_at_eq by now apply ord_eq.
-       repeat rewrite -> MI.shift_replace_0. rewrite -> RpowN_zero, Rmult_1_l.
+       repeat (rewrite -> inject_remove_replace).
+       repeat rewrite -> replace_at_eq by now apply ord_eq.
+       repeat rewrite -> shift_replace_zero. rewrite -> RpowN_zero, Rmult_1_l.
        rewrite -> Rmult_comm; f_equal.
-    -- repeat (rewrite <- MI.replace_eq_inject_remove).
-       repeat rewrite -> MI.replace_at_eq by now apply ord_eq. 
+    -- set (i0 := ord 0 (Nat.lt_0_succ n)).
+       assert (j <> i0) as H. { now apply ord_neq. }
+       repeat (rewrite -> inject_remove_replace).
+       repeat rewrite -> replace_at_neq by exact H.
        set (k := ord_pred j Hjne0).
-       assert (j = ord_succ k) as HjSk. { apply eq_sym. now apply ord_succ_pred. }
+       assert (j = ord_succ k) as HjSk. { 
+         apply eq_sym. now apply ord_succ_pred. }
        rewrite -> HjSk.
-       repeat rewrite -> MI.shift_replace_succ.
+       repeat rewrite -> shift_replace_succ.
        specialize (IHn k (shift a) (shift x)).
-       repeat rewrite <- MI.replace_eq_inject_remove in IHn.
+       repeat rewrite -> inject_remove_replace in IHn.
        rewrite <- IHn; clear IHn.
        now rewrite -> Rmult_assoc.
 Qed.
