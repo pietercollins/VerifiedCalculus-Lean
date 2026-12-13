@@ -24,37 +24,25 @@
 
 From Stdlib Require Import Lia.
 From Stdlib Require Import Reals.
-Require Import Utilities.Words.
 
+Require Import Utilities.Words.
+Require Import Algebra.Algebras.
+Require Import Algebra.Symbolic.
+
+Print Algebras.
+Print Algebras.A.
+Locate ElementaryAlgebra.
 
 Abbreviation Vec := Wrd.
 
-Open Scope nat_scope.
+Definition replace {n T} (w : Wrd n T) (j : Ordinal n) (v : T) : Wrd n T :=
+  fun k => match Nat.eq_dec j k with | left _ => v | right _ => w k end.
 
-Lemma lt_lt_succ : forall {l m n}, l < m -> m < (S n) -> l < n.
-Proof. lia. Qed.
+Definition is_univariate_antiderivative_at (If f : R -> R) (x : R) := 
+  derivable_pt_lim If x (f x).
 
-Lemma lt_lt_succ_pred : forall {l m n}, l < m -> m < S n -> pred m < n.
-Proof. lia. Qed.
-
-Definition Missing (n : nat) (j : Ordinal n) (T : Type) :=
-  { k : nat | k < n /\ k <> j } -> T.
-
-
-Definition inject {T : Type} {n : nat} {j : Ordinal n} (w : Missing n j T) (x : T) : Wrd n T := 
-  fun (k : Ordinal n) => match Nat.eq_dec k j with 
-  | left _ => x
-  | right Hjnek => w (exist _ _ (conj k.(val_lt _) Hjnek))
-  end.
-
-Close Scope nat_scope.
-
-Definition is_scalar_antiderivative (If f : R -> R) := 
-  forall x, derivable_pt_lim If x (f x).
-
-(* If(...,tj,...) = int_0^tj f(t0,...,s,...) ds *)
-Definition is_antiderivative {n : nat} (If f : Vec n R -> R) (j : Ordinal n) :=
-  forall (x : Missing n j R), is_scalar_antiderivative (fun t => If (inject x t)) (fun t => f (inject x t)).
+Definition is_univariate_antiderivative (If f : R -> R) (x : R) := 
+  forall x, is_scalar_antiderivative_at If f x.
 
 
 
@@ -62,17 +50,24 @@ Open Scope R_scope.
 
 Module Multivariate.
 
+(* If(...,tj,...) = int_0^tj f(t0,...,s,...) ds *)
+Definition is_antiderivative {n : nat} (If f : Vec n R -> R) (j : Ordinal n) :=
+  forall (x : Wrd n R), derivable_pt_lim (fun t => If (replace x j t)) (x j) (f x).
+
 Class ValidatedFunctionAlgebra {N : nat} {VF VR : Type} := {
   RN := Vec N R;
   VRN := Vec N VR;
   F := (RN -> R);
+  smodels : VR -> R-> Prop;
   models : VF -> F-> Prop;
   eval : VF -> VRN -> VR;
-  cnst : VR -> R;
+  cnst : VR -> VF;
   add : VF -> VF -> VF;
   mul : VF -> VF -> VF;
   antiderivative : VF -> (Ordinal N) -> VF;
 
+  cnst_correct : forall (vc : VR) (c : R), 
+    smodels vc c -> models (cnst vc) (fun _ => c);
   add_correct : forall (vf1 vf2 : VF) (f1 f2 : F), 
     models vf1 f1 -> models vf2 f2 -> models (add vf1 vf2) (fun x => f1 x + f2 x);
   mul_correct : forall (vf1 vf2 : VF) (f1 f2 : F), 
@@ -81,94 +76,6 @@ Class ValidatedFunctionAlgebra {N : nat} {VF VR : Type} := {
     is_antiderivative If f j ->  models vf f -> models (antiderivative vf j) If
 }.
 
-End Multivariate.
-
-Module Algebras.
-
-Class Algebra {X A : Type} := {
-  cnst : X -> A;
-  add : A -> A -> A;
-  mul : A -> A -> A;
-}.
-Arguments Algebra (X A) : clear implicits.
-
-
-Instance Inject_Algebra {X VX A} ( inj : X -> VX ) (alg : @Algebra VX A) : @Algebra X A := 
-{
-  cnst := fun (x : X) => @cnst VX A alg (inj x);
-  add := @add VX A alg;
-  mul := @mul VX A alg;
-}.
-
-End Algebras.
-
-Abbreviation Algebra := Algebras.Algebra.
-
-Module Univariate.
-
-Inductive Polynomial {C : Type} := 
-  | Var : Polynomial 
-  | Cnst : C -> Polynomial
-  | Add : Polynomial -> Polynomial -> Polynomial
-  | Mul : Polynomial -> Polynomial -> Polynomial
-.
-Arguments Polynomial (C) : clear implicits.
-
-Fixpoint apply {X A : Type} {AlgA : Algebra X A} (p : Polynomial X) : A -> A :=
-  fun a =>  
-    match p with
-    | Var => a
-    | Cnst c => Algebras.cnst c
-    | Add p1 p2 => Algebras.add (apply p1 a) (apply p2 a)
-    | Mul p1 p2 => Algebras.mul (apply p1 a) (apply p2 a)
-    end
-.
-
-
-Axiom fantiderivative : (R -> R) -> (R -> R).
-
-Definition cts_antiderivative (f : R -> R) (fcts : continuity f) : (R -> R).
-Proof. Admitted.
-
-Instance RealFunction_Algebra : Algebra R (R -> R) :=
-  (Algebras.Build_Algebra R (R->R) 
-    (fun (c : R) (_ : R) => c) 
-    (fun f1 f2 x => f1 x + f2 x)%R
-    (fun f1 f2 x => f1 x * f2 x)%R ).
-
-Definition PicardR (f : Univariate.Polynomial R) (x0 : R) (xi : R -> R) := 
-  let fa := RealFunction_Algebra in
-    Algebras.add (fa.(Algebras.cnst) x0) (fantiderivative (apply f xi)). 
-
-Fixpoint PicardIterationR (f : Univariate.Polynomial R) (x0 : R) (n : nat) (xi0 : R -> R) :=
-  match n with 
-  | O => xi0
-  | S m => PicardR f x0 (PicardIterationR f x0 m xi0)
-  end.
-
-
-Structure ValidatedFunctionAlgebra {VR VF : Type} := {
-  F := (R -> R);
-  cnst_ofR : R -> VR;
-  Rmodels : VR -> R-> Prop;
-  models : VF -> F-> Prop;
-  refines : VF -> VF -> Prop := fun vf1 vf2 => forall f, models vf1 f -> models vf2 f; 
-  eval : VF -> VR -> VR;
-  cnst : VR -> VF;
-  add : VF -> VF -> VF;
-  mul : VF -> VF -> VF;
-  antiderivative : VF -> VF;
-
-  cnst_correct : forall (vc : VR) (c : R), 
-    Rmodels vc c -> models (cnst vc) (fun x => c);
-  add_correct : forall (vf1 vf2 : VF) (f1 f2 : F), 
-    models vf1 f1 -> models vf2 f2 -> models (add vf1 vf2) (fun x => f1 x + f2 x);
-  mul_correct : forall (vf1 vf2 : VF) (f1 f2 : F), 
-    models vf1 f1 -> models vf2 f2 -> models (mul vf1 vf2) (fun x => f1 x * f2 x);
-  antiderivative_correct : forall (vf : VF) (f If : F), 
-    is_scalar_antiderivative If f ->  models vf f -> models (antiderivative vf) If
-}.
-Arguments ValidatedFunctionAlgebra (VR VF) : clear implicits.
 
 Structure EffectiveFunctionAlgebra {VR VF : forall n : nat, Type} := {
   vfa : forall {n}, ValidatedFunctionAlgebra (VR n) (VF n);
@@ -204,6 +111,24 @@ Proof.
 Admitted.
 
 
+Global Instance RealFunction_Algebra : 
+  forall (X : Type), Algebra R (X->R) :=
+{
+  cnst := fun c => fun (_ : X) => c;
+  add := fun f1 f2 x => Rplus (f1 x) (f2 x);
+  mul := fun f1 f2 x => Rmult (f1 x) (f2 x);
+}.
+
+Global Instance RealFunction_ElementaryAlgebra : 
+  forall X, ElementaryAlgebra R (X->R) (RealFunction_Algebra X) :=
+{
+  neg := fun f x => Ropp (f x);
+  exp := fun f x => exp (f x);
+  log := fun f x => ln (f x);
+  sin := fun f x => sin (f x);
+  cos := fun f x => cos (f x);
+  atan := fun f x => atan (f x);
+}.
 
 Instance ValidatedFunction_Algebra {VR VF} ( vfa : @ValidatedFunctionAlgebra VR VF) : Algebra VR VF := 
 {
